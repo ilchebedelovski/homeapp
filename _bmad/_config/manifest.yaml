@@ -1,0 +1,30 @@
+installation:
+  version: 6.2.0
+  installDate: 2026-03-22T09:11:47.376Z
+  lastUpdated: 2026-03-22T11:49:45.573Z
+modules:
+  - name: core
+    version: 6.2.0
+    installDate: 2026-03-22T09:11:47.064Z
+    lastUpdated: 2026-03-22T11:49:45.260Z
+    source: built-in
+    npmPackage: null
+    repoUrl: null
+  - name: bmb
+    version: 1.1.0
+    installDate: 2026-03-22T09:11:46.052Z
+    lastUpdated: 2026-03-22T11:49:45.573Z
+    source: external
+    npmPackage: bmad-builder
+    repoUrl: https://github.com/bmad-code-org/bmad-builder
+  - name: bmm
+    version: 6.2.0
+    installDate: 2026-03-22T11:49:44.208Z
+    lastUpdated: 2026-03-22T11:49:45.573Z
+    source: built-in
+    npmPackage: null
+    repoUrl: null
+ides:
+  - claude-code
+  - gemini
+  - github-copilot

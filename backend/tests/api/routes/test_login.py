@@ -25,13 +25,95 @@ def test_get_access_token(client: TestClient) -> None:
     assert tokens["access_token"]
 
 
+def test_get_access_token_member_user(client: TestClient, db: Session) -> None:
+    email = random_email()
+    password = random_lower_string()
+    user_in = UserCreate(
+        email=email,
+        full_name="Member User",
+        password=password,
+        is_active=True,
+        is_superuser=False,
+    )
+    create_user(session=db, user_create=user_in)
+
+    login_data = {
+        "username": email,
+        "password": password,
+    }
+    r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
+    tokens = r.json()
+    assert r.status_code == 200
+    assert "access_token" in tokens
+    assert tokens["access_token"]
+
+
+def test_member_user_can_access_protected_route(
+    client: TestClient, db: Session
+) -> None:
+    email = random_email()
+    password = random_lower_string()
+    user_in = UserCreate(
+        email=email,
+        password=password,
+        is_active=True,
+        is_superuser=False,
+    )
+    create_user(session=db, user_create=user_in)
+
+    from tests.utils.user import user_authentication_headers
+
+    headers = user_authentication_headers(client=client, email=email, password=password)
+    r = client.post(
+        f"{settings.API_V1_STR}/login/test-token",
+        headers=headers,
+    )
+    result = r.json()
+    assert r.status_code == 200
+    assert "email" in result
+
+
 def test_get_access_token_incorrect_password(client: TestClient) -> None:
     login_data = {
         "username": settings.FIRST_SUPERUSER,
         "password": "incorrect",
     }
     r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
-    assert r.status_code == 400
+    assert r.status_code == 401
+    assert r.json() == {"detail": "Invalid authentication credentials"}
+
+
+def test_get_access_token_unknown_email_safe_error(client: TestClient) -> None:
+    login_data = {
+        "username": random_email(),
+        "password": random_lower_string(),
+    }
+    r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
+    assert r.status_code == 401
+    assert r.json() == {"detail": "Invalid authentication credentials"}
+
+
+def test_get_access_token_inactive_user_safe_error(
+    client: TestClient, db: Session
+) -> None:
+    email = random_email()
+    password = random_lower_string()
+    user_in = UserCreate(
+        email=email,
+        full_name="Inactive User",
+        password=password,
+        is_active=False,
+        is_superuser=False,
+    )
+    create_user(session=db, user_create=user_in)
+
+    login_data = {
+        "username": email,
+        "password": password,
+    }
+    r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
+    assert r.status_code == 401
+    assert r.json() == {"detail": "Invalid authentication credentials"}
 
 
 def test_use_access_token(
@@ -44,6 +126,15 @@ def test_use_access_token(
     result = r.json()
     assert r.status_code == 200
     assert "email" in result
+
+
+def test_use_invalid_access_token_returns_standard_auth_error(client: TestClient) -> None:
+    r = client.post(
+        f"{settings.API_V1_STR}/login/test-token",
+        headers={"Authorization": "Bearer invalid-token"},
+    )
+    assert r.status_code == 401
+    assert r.json() == {"detail": "Invalid authentication credentials"}
 
 
 def test_recovery_password(

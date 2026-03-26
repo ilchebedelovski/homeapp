@@ -1,7 +1,7 @@
 from datetime import timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
@@ -20,6 +20,15 @@ from app.utils import (
 router = APIRouter(tags=["login"])
 
 
+def _invalid_authentication_exception() -> HTTPException:
+    # 401 without WWW-Authenticate: Bearer — this is a credential endpoint, not a
+    # resource endpoint, so the RFC 6750 Bearer challenge header does not apply here.
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid authentication credentials",
+    )
+
+
 @router.post("/login/access-token")
 def login_access_token(
     session: SessionDep, form_data: Annotated[OAuth2PasswordRequestForm, Depends()]
@@ -31,9 +40,9 @@ def login_access_token(
         session=session, email=form_data.username, password=form_data.password
     )
     if not user:
-        raise HTTPException(status_code=400, detail="Incorrect email or password")
+        raise _invalid_authentication_exception()
     elif not user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user")
+        raise _invalid_authentication_exception()
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     return Token(
         access_token=security.create_access_token(

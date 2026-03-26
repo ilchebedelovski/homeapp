@@ -46,8 +46,8 @@ development_status:
   1-1-set-up-initial-project-from-starter-template: done
   1-2-implement-namespace-data-model: done
   1-3-implement-authentication-for-admin-and-member: done
-  1-4-implement-role-and-membership-management: review
-  1-5-enforce-namespace-and-role-authorization-policy: review
+  1-4-implement-role-and-membership-management: done
+  1-5-enforce-namespace-and-role-authorization-policy: done
   1-6-add-security-and-isolation-test-suite: backlog
   epic-1-retrospective: optional
   epic-2: backlog

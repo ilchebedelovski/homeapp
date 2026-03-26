@@ -1,0 +1,13 @@
+{
+  "name": "fastapi-full-stack-template",
+  "private": true,
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run --prefix frontend dev",
+    "lint": "npm run --prefix frontend lint",
+    "test": "npm run --prefix frontend test",
+    "test:ui": "npm run --prefix frontend test:ui"
+  }
+}

@@ -65,7 +65,9 @@ class UpdatePassword(SQLModel):
 # Database model, database table inferred from class name
 class User(UserBase, table=True):
     __table_args__ = (
-        UniqueConstraint("id", "family_namespace_id", name="uq_user_id_family_namespace_id"),
+        UniqueConstraint(
+            "id", "family_namespace_id", name="uq_user_id_family_namespace_id"
+        ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)

@@ -1,6 +1,6 @@
 # Story 1.2: Implement Namespace Data Model
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -19,30 +19,30 @@ so that all family data can be isolated by design.
 
 ## Tasks / Subtasks
 
-- [ ] Add namespace-aware core models in the backend data layer (AC: 1, 3)
-  - [ ] Add a `FamilyNamespace` SQLModel entity in `backend/app/models.py` using UUID primary keys and naming aligned with architecture guidance.
-  - [ ] Add non-null `family_namespace_id` fields to namespace-bound entities that already exist in the scaffold, specifically `User` and `Item`.
-  - [ ] Add SQLModel relationships so `FamilyNamespace` owns users and items, and `Item` retains its owner relationship without breaking current route expectations.
-  - [ ] Preserve existing scaffold auth fields such as `is_superuser`; do not implement full role or membership management in this story.
-- [ ] Create a migration that enforces namespace integrity in PostgreSQL (AC: 1, 2, 3)
-  - [ ] Generate a new Alembic revision under `backend/app/alembic/versions/` for the namespace schema changes.
-  - [ ] Create the `family_namespace` table with the required columns, primary key, and indexes needed for namespace-scoped access.
-  - [ ] Backfill existing `user` and `item` rows into a valid default namespace so upgrades work on non-empty databases.
-  - [ ] Add foreign keys and composite uniqueness or composite foreign-key constraints needed to prevent cross-namespace ownership mismatches, for example preventing an `item.owner_id` from pointing at a user in a different namespace.
-  - [ ] Ensure the migration downgrade is coherent and does not leave partially removed constraints.
-- [ ] Update bootstrap and persistence paths to work with namespace-aware data (AC: 2, 4)
-  - [ ] Update `backend/app/core/db.py:init_db` so initial superuser bootstrap still succeeds after `User` requires a namespace.
-  - [ ] Update CRUD or helper paths that create users or items so namespace values are assigned consistently instead of leaving nullable gaps.
-  - [ ] Update the private user creation path and any other direct model instantiation sites that would otherwise fail once `family_namespace_id` becomes required.
-  - [ ] Keep current scaffold behavior stable enough for Story 1.3 and Story 1.4 to build on top of this data model instead of reworking it.
-- [ ] Add automated tests that prove namespace constraints and preserve scaffold behavior (AC: 3, 4)
-  - [ ] Add or update backend tests for model/CRUD behavior so users and items are created with namespace assignments.
-  - [ ] Add at least one database-backed test that proves invalid cross-namespace references are rejected.
-  - [ ] Update bootstrap or fixture setup in `backend/tests/conftest.py` and related helpers so the test database initializes cleanly with namespaces.
-  - [ ] Run the relevant backend test suite plus lint/type checks and confirm no regression from Story 1.1 baseline.
-- [ ] Record implementation notes in the story record (AC: 2, 4)
-  - [ ] Document the final namespace schema decisions and any tradeoffs that were intentionally deferred to Stories 1.3 through 1.5.
-  - [ ] Record the exact migration and validation commands that worked in this repository.
+- [x] Add namespace-aware core models in the backend data layer (AC: 1, 3)
+  - [x] Add a `FamilyNamespace` SQLModel entity in `backend/app/models.py` using UUID primary keys and naming aligned with architecture guidance.
+  - [x] Add non-null `family_namespace_id` fields to namespace-bound entities that already exist in the scaffold, specifically `User` and `Item`.
+  - [x] Add SQLModel relationships so `FamilyNamespace` owns users and items, and `Item` retains its owner relationship without breaking current route expectations.
+  - [x] Preserve existing scaffold auth fields such as `is_superuser`; do not implement full role or membership management in this story.
+- [x] Create a migration that enforces namespace integrity in PostgreSQL (AC: 1, 2, 3)
+  - [x] Generate a new Alembic revision under `backend/app/alembic/versions/` for the namespace schema changes.
+  - [x] Create the `family_namespace` table with the required columns, primary key, and indexes needed for namespace-scoped access.
+  - [x] Backfill existing `user` and `item` rows into a valid default namespace so upgrades work on non-empty databases.
+  - [x] Add foreign keys and composite uniqueness or composite foreign-key constraints needed to prevent cross-namespace ownership mismatches, for example preventing an `item.owner_id` from pointing at a user in a different namespace.
+  - [x] Ensure the migration downgrade is coherent and does not leave partially removed constraints.
+- [x] Update bootstrap and persistence paths to work with namespace-aware data (AC: 2, 4)
+  - [x] Update `backend/app/core/db.py:init_db` so initial superuser bootstrap still succeeds after `User` requires a namespace.
+  - [x] Update CRUD or helper paths that create users or items so namespace values are assigned consistently instead of leaving nullable gaps.
+  - [x] Update the private user creation path and any other direct model instantiation sites that would otherwise fail once `family_namespace_id` becomes required.
+  - [x] Keep current scaffold behavior stable enough for Story 1.3 and Story 1.4 to build on top of this data model instead of reworking it.
+- [x] Add automated tests that prove namespace constraints and preserve scaffold behavior (AC: 3, 4)
+  - [x] Add or update backend tests for model/CRUD behavior so users and items are created with namespace assignments.
+  - [x] Add at least one database-backed test that proves invalid cross-namespace references are rejected.
+  - [x] Update bootstrap or fixture setup in `backend/tests/conftest.py` and related helpers so the test database initializes cleanly with namespaces.
+  - [x] Run the relevant backend test suite plus lint/type checks and confirm no regression from Story 1.1 baseline.
+- [x] Record implementation notes in the story record (AC: 2, 4)
+  - [x] Document the final namespace schema decisions and any tradeoffs that were intentionally deferred to Stories 1.3 through 1.5.
+  - [x] Record the exact migration and validation commands that worked in this repository.
 
 ## Dev Notes
 
@@ -157,7 +157,7 @@ so that all family data can be isolated by design.
 
 ### Agent Model Used
 
-GPT-5.4
+GPT-5.3-Codex
 
 ### Debug Log References
 
@@ -165,18 +165,41 @@ GPT-5.4
 - Reviewed PRD and architecture requirements for namespace isolation, PostgreSQL schema design, SQLModel usage, and Alembic migrations.
 - Reviewed current scaffold models, migrations, CRUD code, and item/private routes to identify concrete breakpoints once `family_namespace_id` becomes required.
 - Captured Story 1.1 learnings so bootstrap paths, test fixtures, and containerized backend validation remain part of the implementation guide.
+- Implemented namespace-aware schema: added `FamilyNamespace`, non-null `family_namespace_id` on `User` and `Item`, and composite owner/namespace integrity relationships in `backend/app/models.py`.
+- Added migration `4f5dd0a1f0e7_add_family_namespace_model.py` creating `family_namespace`, backfilling existing `user` and `item` rows, and enforcing composite FK integrity (`owner_id`, `family_namespace_id`) on `item`.
+- Updated runtime paths to keep bootstrap and API behavior working: `backend/app/crud.py`, `backend/app/core/db.py`, `backend/app/api/routes/items.py`, and `backend/app/api/routes/private.py`.
+- Added namespace-focused tests and fixture updates: new `backend/tests/crud/test_namespace.py`, updates in `backend/tests/conftest.py`, `backend/tests/api/routes/test_private.py`, `backend/tests/api/routes/test_login.py`, and `backend/tests/crud/test_user.py`.
+- Final validation rerun completed with Docker restored:
+  - `docker compose run --rm backend bash scripts/test.sh` -> `63 passed`
+  - `docker compose run --rm backend bash scripts/lint.sh` -> `mypy` success, `ruff check` pass, `ruff format --check` pass
+- Verified migration application through `docker compose run --rm prestart` with Alembic upgrade to revision `4f5dd0a1f0e7`.
 
 ### Completion Notes List
 
 - Comprehensive developer context created for namespace-aware schema and migration work.
 - Story constrains scope to backend data model, migration integrity, bootstrap compatibility, and backend test coverage.
 - Guardrails added for composite namespace constraints, bootstrap backfill, and regression-proof fixture updates.
+- Implemented namespace ownership in core entities while preserving existing scaffold auth behavior for follow-up stories.
+- Added DB-level integrity guarantees for cross-namespace ownership mismatch prevention instead of relying solely on application logic.
+- Story validation gates completed and status moved to `review`.
 
 ### File List
 
+- `backend/app/models.py`
+- `backend/app/crud.py`
+- `backend/app/core/db.py`
+- `backend/app/api/routes/items.py`
+- `backend/app/api/routes/private.py`
+- `backend/app/alembic/versions/4f5dd0a1f0e7_add_family_namespace_model.py`
+- `backend/tests/conftest.py`
+- `backend/tests/crud/test_namespace.py`
+- `backend/tests/crud/test_user.py`
+- `backend/tests/api/routes/test_private.py`
+- `backend/tests/api/routes/test_login.py`
 - `_bmad-output/implementation-artifacts/1-2-implement-namespace-data-model.md`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
 
 - 2026-03-26: Created Story 1.2 with implementation context for namespace-aware data model and moved sprint status to `ready-for-dev`.
+- 2026-03-26: Implemented namespace-aware core schema, migration, runtime updates, and tests; completed full backend validation and moved story to `review`.

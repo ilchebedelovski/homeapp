@@ -13,7 +13,6 @@ from app.models import (
     UserUpdate,
 )
 
-
 DEFAULT_FAMILY_NAMESPACE_NAME = "Default Family"
 
 

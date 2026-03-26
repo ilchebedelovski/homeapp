@@ -48,7 +48,7 @@ development_status:
   1-3-implement-authentication-for-admin-and-member: done
   1-4-implement-role-and-membership-management: done
   1-5-enforce-namespace-and-role-authorization-policy: done
-  1-6-add-security-and-isolation-test-suite: backlog
+  1-6-add-security-and-isolation-test-suite: review
   epic-1-retrospective: optional
   epic-2: backlog
   2-1-create-topic-management-api: backlog

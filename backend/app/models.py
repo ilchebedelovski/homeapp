@@ -175,3 +175,15 @@ class TokenPayload(SQLModel):
 class NewPassword(SQLModel):
     token: str
     new_password: str = Field(min_length=8, max_length=128)
+
+
+# Member management schemas (namespace-scoped)
+class MemberCreate(SQLModel):
+    email: EmailStr = Field(max_length=255)
+    full_name: str | None = Field(default=None, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    is_superuser: bool = False
+
+
+class MemberRoleUpdate(SQLModel):
+    is_superuser: bool

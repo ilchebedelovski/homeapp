@@ -65,3 +65,16 @@ def get_current_active_superuser(current_user: CurrentUser) -> User:
             status_code=403, detail="The user doesn't have enough privileges"
         )
     return current_user
+
+
+def get_current_namespace_admin(current_user: CurrentUser) -> User:
+    """Require the current user to be an admin (is_superuser) within their namespace."""
+    if not current_user.is_superuser:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="The user doesn't have enough privileges",
+        )
+    return current_user
+
+
+NamespaceAdminDep = Annotated[User, Depends(get_current_namespace_admin)]

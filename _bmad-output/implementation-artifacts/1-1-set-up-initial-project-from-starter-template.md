@@ -1,6 +1,6 @@
 # Story 1.1: Set up initial project from starter template
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 

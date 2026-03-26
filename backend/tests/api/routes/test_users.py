@@ -7,9 +7,29 @@ from sqlmodel import Session, select
 from app import crud
 from app.core.config import settings
 from app.core.security import verify_password
-from app.models import User, UserCreate
+from app.models import FamilyNamespace, User, UserCreate
 from tests.utils.user import create_random_user
 from tests.utils.utils import random_email, random_lower_string
+
+
+def create_namespace(db: Session, name: str | None = None) -> FamilyNamespace:
+    namespace = FamilyNamespace(name=name or random_lower_string())
+    db.add(namespace)
+    db.commit()
+    db.refresh(namespace)
+    return namespace
+
+
+def create_user_in_namespace(
+    db: Session, namespace_id: uuid.UUID, *, is_superuser: bool = False
+) -> User:
+    user_in = UserCreate(
+        email=random_email(),
+        password=random_lower_string(),
+        is_superuser=is_superuser,
+        family_namespace_id=namespace_id,
+    )
+    return crud.create_user(session=db, user_create=user_in)
 
 
 def test_get_users_superuser_me(
@@ -196,6 +216,18 @@ def test_retrieve_users(
     assert "count" in all_users
     for item in all_users["data"]:
         assert "email" in item
+
+
+def test_retrieve_users_scoped_to_superuser_namespace(
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+) -> None:
+    other_namespace = create_namespace(db)
+    other_user = create_user_in_namespace(db, other_namespace.id)
+
+    r = client.get(f"{settings.API_V1_STR}/users/", headers=superuser_token_headers)
+    assert r.status_code == 200
+    user_ids = {user["id"] for user in r.json()["data"]}
+    assert str(other_user.id) not in user_ids
 
 
 def test_update_user_me(
@@ -394,6 +426,45 @@ def test_update_user_not_exists(
     assert r.json()["detail"] == "The user with this id does not exist in the system"
 
 
+def test_get_user_from_other_namespace_as_superuser_not_found(
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+) -> None:
+    other_namespace = create_namespace(db)
+    other_user = create_user_in_namespace(db, other_namespace.id)
+
+    r = client.get(
+        f"{settings.API_V1_STR}/users/{other_user.id}",
+        headers=superuser_token_headers,
+    )
+    assert r.status_code == 404
+    assert r.json() == {"detail": "User not found"}
+
+
+def test_create_user_forces_current_admin_namespace(
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+) -> None:
+    admin = crud.get_user_by_email(session=db, email=settings.FIRST_SUPERUSER)
+    assert admin is not None
+
+    other_namespace = create_namespace(db)
+    email = random_email()
+    password = random_lower_string()
+    r = client.post(
+        f"{settings.API_V1_STR}/users/",
+        headers=superuser_token_headers,
+        json={
+            "email": email,
+            "password": password,
+            "family_namespace_id": str(other_namespace.id),
+        },
+    )
+    assert 200 <= r.status_code < 300
+
+    created_user = crud.get_user_by_email(session=db, email=email)
+    assert created_user is not None
+    assert created_user.family_namespace_id == admin.family_namespace_id
+
+
 def test_update_user_email_exists(
     client: TestClient, superuser_token_headers: dict[str, str], db: Session
 ) -> None:
@@ -415,6 +486,21 @@ def test_update_user_email_exists(
     )
     assert r.status_code == 409
     assert r.json()["detail"] == "User with this email already exists"
+
+
+def test_update_user_from_other_namespace_not_found(
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+) -> None:
+    other_namespace = create_namespace(db)
+    other_user = create_user_in_namespace(db, other_namespace.id)
+
+    r = client.patch(
+        f"{settings.API_V1_STR}/users/{other_user.id}",
+        headers=superuser_token_headers,
+        json={"full_name": "Updated_full_name"},
+    )
+    assert r.status_code == 404
+    assert r.json()["detail"] == "The user with this id does not exist in the system"
 
 
 def test_delete_user_me(client: TestClient, db: Session) -> None:
@@ -484,6 +570,20 @@ def test_delete_user_not_found(
 ) -> None:
     r = client.delete(
         f"{settings.API_V1_STR}/users/{uuid.uuid4()}",
+        headers=superuser_token_headers,
+    )
+    assert r.status_code == 404
+    assert r.json()["detail"] == "User not found"
+
+
+def test_delete_user_from_other_namespace_not_found(
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+) -> None:
+    other_namespace = create_namespace(db)
+    other_user = create_user_in_namespace(db, other_namespace.id)
+
+    r = client.delete(
+        f"{settings.API_V1_STR}/users/{other_user.id}",
         headers=superuser_token_headers,
     )
     assert r.status_code == 404

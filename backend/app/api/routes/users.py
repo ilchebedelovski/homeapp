@@ -1,14 +1,14 @@
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from sqlmodel import col, delete, func, select
 
 from app import crud
 from app.api.deps import (
     CurrentUser,
+    NamespaceAdminDep,
     SessionDep,
-    get_current_active_superuser,
 )
 from app.core.config import settings
 from app.core.security import get_password_hash, verify_password
@@ -24,36 +24,46 @@ from app.models import (
     UserUpdate,
     UserUpdateMe,
 )
+from app.policies.authorization import get_user_in_namespace
 from app.utils import generate_new_account_email, send_email
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 
-@router.get(
-    "/",
-    dependencies=[Depends(get_current_active_superuser)],
-    response_model=UsersPublic,
-)
-def read_users(session: SessionDep, skip: int = 0, limit: int = 100) -> Any:
+@router.get("/", response_model=UsersPublic)
+def read_users(
+    session: SessionDep,
+    current_admin: NamespaceAdminDep,
+    skip: int = 0,
+    limit: int = 100,
+) -> Any:
     """
     Retrieve users.
     """
 
-    count_statement = select(func.count()).select_from(User)
+    count_statement = (
+        select(func.count())
+        .select_from(User)
+        .where(User.family_namespace_id == current_admin.family_namespace_id)
+    )
     count = session.exec(count_statement).one()
 
     statement = (
-        select(User).order_by(col(User.created_at).desc()).offset(skip).limit(limit)
+        select(User)
+        .where(User.family_namespace_id == current_admin.family_namespace_id)
+        .order_by(col(User.created_at).desc())
+        .offset(skip)
+        .limit(limit)
     )
     users = session.exec(statement).all()
 
     return UsersPublic(data=users, count=count)
 
 
-@router.post(
-    "/", dependencies=[Depends(get_current_active_superuser)], response_model=UserPublic
-)
-def create_user(*, session: SessionDep, user_in: UserCreate) -> Any:
+@router.post("/", response_model=UserPublic)
+def create_user(
+    *, session: SessionDep, current_admin: NamespaceAdminDep, user_in: UserCreate
+) -> Any:
     """
     Create new user.
     """
@@ -64,7 +74,15 @@ def create_user(*, session: SessionDep, user_in: UserCreate) -> Any:
             detail="The user with this email already exists in the system.",
         )
 
-    user = crud.create_user(session=session, user_create=user_in)
+    user_create = UserCreate(
+        email=user_in.email,
+        password=user_in.password,
+        full_name=user_in.full_name,
+        is_active=user_in.is_active,
+        is_superuser=user_in.is_superuser,
+        family_namespace_id=current_admin.family_namespace_id,
+    )
+    user = crud.create_user(session=session, user_create=user_create)
     if settings.emails_enabled and user_in.email:
         email_data = generate_new_account_email(
             email_to=user_in.email, username=user_in.email, password=user_in.password
@@ -165,27 +183,28 @@ def read_user_by_id(
     """
     Get a specific user by id.
     """
-    user = session.get(User, user_id)
-    if user == current_user:
-        return user
+    if user_id == current_user.id:
+        return current_user
     if not current_user.is_superuser:
         raise HTTPException(
             status_code=403,
             detail="The user doesn't have enough privileges",
         )
+    user = get_user_in_namespace(
+        session=session,
+        user_id=user_id,
+        namespace_id=current_user.family_namespace_id,
+    )
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     return user
 
 
-@router.patch(
-    "/{user_id}",
-    dependencies=[Depends(get_current_active_superuser)],
-    response_model=UserPublic,
-)
+@router.patch("/{user_id}", response_model=UserPublic)
 def update_user(
     *,
     session: SessionDep,
+    current_admin: NamespaceAdminDep,
     user_id: uuid.UUID,
     user_in: UserUpdate,
 ) -> Any:
@@ -193,7 +212,11 @@ def update_user(
     Update a user.
     """
 
-    db_user = session.get(User, user_id)
+    db_user = get_user_in_namespace(
+        session=session,
+        user_id=user_id,
+        namespace_id=current_admin.family_namespace_id,
+    )
     if not db_user:
         raise HTTPException(
             status_code=404,
@@ -210,21 +233,29 @@ def update_user(
     return db_user
 
 
-@router.delete("/{user_id}", dependencies=[Depends(get_current_active_superuser)])
+@router.delete("/{user_id}")
 def delete_user(
-    session: SessionDep, current_user: CurrentUser, user_id: uuid.UUID
+    session: SessionDep, current_admin: NamespaceAdminDep, user_id: uuid.UUID
 ) -> Message:
     """
     Delete a user.
     """
-    user = session.get(User, user_id)
+    user = get_user_in_namespace(
+        session=session,
+        user_id=user_id,
+        namespace_id=current_admin.family_namespace_id,
+    )
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    if user == current_user:
+    if user == current_admin:
         raise HTTPException(
             status_code=403, detail="Super users are not allowed to delete themselves"
         )
-    statement = delete(Item).where(col(Item.owner_id) == user_id)
+    statement = (
+        delete(Item)
+        .where(col(Item.owner_id) == user_id)
+        .where(col(Item.family_namespace_id) == current_admin.family_namespace_id)
+    )
     session.exec(statement)
     session.delete(user)
     session.commit()

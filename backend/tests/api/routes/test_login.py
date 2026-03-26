@@ -6,7 +6,7 @@ from sqlmodel import Session
 
 from app.core.config import settings
 from app.core.security import get_password_hash, verify_password
-from app.crud import create_user
+from app.crud import create_user, ensure_default_family_namespace
 from app.models import User, UserCreate
 from app.utils import generate_password_reset_token
 from tests.utils.user import user_authentication_headers
@@ -139,6 +139,7 @@ def test_login_with_bcrypt_password_upgrades_to_argon2(
     assert bcrypt_hash.startswith("$2")  # bcrypt hashes start with $2
 
     user = User(email=email, hashed_password=bcrypt_hash, is_active=True)
+    user.family_namespace_id = ensure_default_family_namespace(session=db).id
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -173,6 +174,7 @@ def test_login_with_argon2_password_keeps_hash(client: TestClient, db: Session) 
 
     # Create user with argon2 hash
     user = User(email=email, hashed_password=argon2_hash, is_active=True)
+    user.family_namespace_id = ensure_default_family_namespace(session=db).id
     db.add(user)
     db.commit()
     db.refresh(user)

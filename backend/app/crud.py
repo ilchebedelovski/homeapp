@@ -4,12 +4,45 @@ from typing import Any
 from sqlmodel import Session, select
 
 from app.core.security import get_password_hash, verify_password
-from app.models import Item, ItemCreate, User, UserCreate, UserUpdate
+from app.models import (
+    FamilyNamespace,
+    Item,
+    ItemCreate,
+    User,
+    UserCreate,
+    UserUpdate,
+)
+
+
+DEFAULT_FAMILY_NAMESPACE_NAME = "Default Family"
+
+
+def ensure_default_family_namespace(*, session: Session) -> FamilyNamespace:
+    statement = select(FamilyNamespace).where(
+        FamilyNamespace.name == DEFAULT_FAMILY_NAMESPACE_NAME
+    )
+    family_namespace = session.exec(statement).first()
+    if family_namespace:
+        return family_namespace
+
+    family_namespace = FamilyNamespace(name=DEFAULT_FAMILY_NAMESPACE_NAME)
+    session.add(family_namespace)
+    session.commit()
+    session.refresh(family_namespace)
+    return family_namespace
 
 
 def create_user(*, session: Session, user_create: UserCreate) -> User:
+    family_namespace_id = user_create.family_namespace_id
+    if family_namespace_id is None:
+        family_namespace_id = ensure_default_family_namespace(session=session).id
+
     db_obj = User.model_validate(
-        user_create, update={"hashed_password": get_password_hash(user_create.password)}
+        user_create,
+        update={
+            "hashed_password": get_password_hash(user_create.password),
+            "family_namespace_id": family_namespace_id,
+        },
     )
     session.add(db_obj)
     session.commit()
@@ -61,7 +94,17 @@ def authenticate(*, session: Session, email: str, password: str) -> User | None:
 
 
 def create_item(*, session: Session, item_in: ItemCreate, owner_id: uuid.UUID) -> Item:
-    db_item = Item.model_validate(item_in, update={"owner_id": owner_id})
+    owner = session.get(User, owner_id)
+    if owner is None:
+        raise ValueError("Owner not found")
+
+    db_item = Item.model_validate(
+        item_in,
+        update={
+            "owner_id": owner_id,
+            "family_namespace_id": owner.family_namespace_id,
+        },
+    )
     session.add(db_item)
     session.commit()
     session.refresh(db_item)

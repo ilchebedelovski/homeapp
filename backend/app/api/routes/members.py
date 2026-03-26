@@ -33,7 +33,9 @@ def get_namespace_member(
 def list_members(session: SessionDep, current_admin: NamespaceAdminDep) -> UsersPublic:
     """List all members in the admin's namespace."""
     members = session.exec(
-        select(User).where(User.family_namespace_id == current_admin.family_namespace_id)
+        select(User).where(
+            User.family_namespace_id == current_admin.family_namespace_id
+        )
     ).all()
     return UsersPublic(data=list(members), count=len(members))
 
@@ -84,10 +86,14 @@ def remove_member(
         user_id=user_id,
     )
     if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Member not found."
+        )
 
-    statement = delete(Item).where(col(Item.owner_id) == user_id).where(
-        col(Item.family_namespace_id) == current_admin.family_namespace_id
+    statement = (
+        delete(Item)
+        .where(col(Item.owner_id) == user_id)
+        .where(col(Item.family_namespace_id) == current_admin.family_namespace_id)
     )
     session.exec(statement)
     session.delete(user)
@@ -109,7 +115,9 @@ def update_member_role(
         user_id=user_id,
     )
     if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Member not found."
+        )
 
     user.is_superuser = role_in.is_superuser
     session.add(user)
